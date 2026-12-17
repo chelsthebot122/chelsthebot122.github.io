@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>how does bluetooth work?? (example)</title>
+<style>
+  body { font-family: "Comic Sans MS", "Comic Neue", cursive; background: #dff3ff; color: #222; max-width: 900px; margin: auto; padding: 12px; text-align: center; 
+  }
+  .card { background: white; border: 3px solid #222; border-radius: 14px; padding: 10px; margin: 14px 0; box-shadow: 5px 5px 0 #222; }
+  button, select, input { font-family: inherit; font-size: 15px; padding: 6px 10px; margin: 3px; }
+  select {
+  font-size: 15px;    
+  padding: 10px;       
+  width: 60%;           
+  max-width: 300px;
+  border: 3px solid #222;
+  border-radius: 10px;
+  background: #ffffff;
+}
+  #sky { position: relative; height: 110px; font-size: 44px; }
+  #phone { position: absolute; left: 0; top: 30px; }
+  #ears { position: absolute; right: 0; top: 30px; }
+  #noise { position: absolute; left: 44%; top: 55px; }
+  #packet { position: absolute; left: 10%; top: 5px; font-size: 30px; }
+  .box { display: inline-block; width: 22px; height: 18px; margin: 2px; font-size: 10px; border: 1px solid #555; background: white; cursor: pointer; }
+  .noisy { background: orange; }
+  .blocked { background: #777; color: white; }
+  .now { outline: 4px solid blue; }
+  .nerd { background: #fff7b0; font-size: 14px; }
+  #heard { font-size: 22px; letter-spacing: 2px; word-break: break-all; }
+  .row { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start; }
+.row > .card { flex: 1; min-width: 300px; }
+</style>
+</head>
+<body>
+<h1>How does bluetooth work?? </h1>
+<div class="row"></div>
+
+<div class="card">
+  <b>the short version:</b>
+  <p>1. your phone chops a song into tiny pieces (<b>packets</b>) <br>
+  2. each piece is sent by radio on one of 79 <b>channels</b> (like lanes on a road) <br>
+  3. phone + headphones switch lanes together, super fast <br>
+  4. if noise is in that lane, the piece gets <b>zapped</b> (too garbled to read) </p>
+</div>
+
+<div class="card">
+  <h2>Visuals!</h2>
+  <div id="sky">
+    <span id="phone">📱</span><span id="ears">🎧</span><span id="noise">🍿</span><span id="packet">✉️</span>
+  </div>
+
+  <input id="msg" value=" type something here!" maxlength="30"><br>
+  noise:
+  <select id="source" onchange="setNoise()">
+    <option value="micro">microwave </option>
+    <option value="wifi">wifi router </option>
+    <option value="party">EVERYTHING at once </option>
+    <option value="none">quiet </option>
+  </select><br>
+  distance: <input type="range" id="dist" min="1" max="30" value="3" oninput="showDist()"> <span id="distText">3 m</span><br>
+  <label><input type="checkbox" id="hopping" checked> frequency hopping</label>
+  <label><input type="checkbox" id="resend"> resend lost pieces</label><br>
+  <label><input type="checkbox" id="slow"> slow-mo</label><br>
+  <button id="go" onclick="sendMessage()">SEND! </button>
+
+  <p id="result">press send!</p>
+  <div id="heard"></div>
+
+  <p>the 79 channels. orange = noisy.<br><b>click a channel to block it</b> (gray)</p>
+  <div id="boxes"></div>
+  <button onclick="autoBlock()">auto-dodge noise </button>
+  <button onclick="unblock()">unblock all</button>
+</div>
+
+<div class="card nerd">
+  <h3> fun facts because why not</h3>
+  <p id="fact">bluetooth lives at 2.4 GHz. so do lots of wifi networks and microwaves. </p>
+  <button onclick="nextFact()">more facts</button>
+</div>
+
+<script>
+    function showDist() {
+      let meters = document.getElementById("dist").value;
+      document.getElementById("distText").innerText = meters + " m";
+    }
+    let facts = [
+  "Bluetooth is named after Harald 'Bluetooth' Gormsson, a 10th-century Danish king known for uniting Danes. The idea was that it would unite devices.",
+  "The logo combines the runes for his initials, H and B",
+  "Classic Bluetooth can hop channels up to 1,600 times a second",
+  "It uses the 2.4 GHz band, shared with many Wi-Fi networks and microwave ovens.",
+  "It splits that band into 79 channels. Bluetooth Low Energy uses 40."
+];
+let factNumber = 0;
+
+function nextFact() {
+  document.getElementById("fact").innerText = facts[factNumber];
+  factNumber = factNumber + 1;
+  if (factNumber == facts.length) {
+    factNumber = 0; // start over
+  }
+}
+let noisy = [];    // channels with noise (orange)
+let blocked = [];  // channels the player blocked (gray)
+
+// pick which channels are noisy, based on the dropdown
+function setNoise() {
+  let source = document.getElementById("source").value;
+  noisy = [];
+  for (let i = 0; i < 79; i++) {
+    if (source == "micro" && i >= 45 && i <= 70) noisy.push(i);
+    if (source == "wifi" && i >= 10 && i <= 32) noisy.push(i);
+    if (source == "party" && i % 3 != 0) noisy.push(i); // 2 of every 3
+  }
+  draw();
+}
+
+// erase and redraw all 79 boxes
+function draw() {
+  let area = document.getElementById("boxes");
+  area.innerHTML = "";
+  for (let i = 0; i < 79; i++) {
+    let box = document.createElement("span");
+    box.className = "box";
+    box.id = "box" + i;
+    box.innerText = i;
+    if (noisy.includes(i)) box.classList.add("noisy");
+    if (blocked.includes(i)) box.classList.add("blocked");
+    box.onclick = function () { toggle(i); };
+    area.appendChild(box);
+  }
+}
+
+// click once to block, click again to unblock
+function toggle(i) {
+  if (blocked.includes(i)) {
+    blocked = blocked.filter(n => n != i); // keep everything except i
+  } else if (79 - blocked.length > 20) {   // keep at least 20 open
+    blocked.push(i);
+  }
+  draw();
+}
+
+function autoBlock() {
+  blocked = noisy.slice(0, 59); // copy the noisy list, 59 at most
+  draw();
+}
+
+function unblock() {
+  blocked = [];
+  draw();
+}
+
+setNoise(); // draw the boxes when the page opens
+
+// which channel does the next piece use?
+function pickChannel() {
+  if (!document.getElementById("hopping").checked) return 50; // stuck
+  let open = [];
+  for (let i = 0; i < 79; i++) {
+    if (!blocked.includes(i)) open.push(i);
+  }
+  return open[Math.floor(Math.random() * open.length)];
+}
+
+// pause for some milliseconds
+function wait(ms) {
+  return new Promise(done => setTimeout(done, ms));
+}
+
+let sending = false;
+
+async function sendMessage() {
+  if (sending) return; // ignore double clicks
+  sending = true;
+  document.getElementById("go").disabled = true;
+
+  let message = document.getElementById("msg").value;
+  let packet = document.getElementById("packet");
+  let heard = "";
+  let lost = 0;
+  document.getElementById("heard").innerText = "";
+
+  for (let letter of message) {
+    let tries = document.getElementById("resend").checked ? 3 : 1;
+    let arrived = false;
+
+    while (tries > 0 && !arrived) {
+      let channel = pickChannel();
+      let speed = document.getElementById("slow").checked ? 700 : 120;
+      let distance = Number(document.getElementById("dist").value);
+      let tooFar = Math.random() < (distance - 10) / 25; // made-up odds
+      arrived = !noisy.includes(channel) && !tooFar;
+
+      draw();
+      document.getElementById("box" + channel).classList.add("now");
+
+      // THE MOVING PART: start the envelope by the phone
+      packet.innerText = "✉️";
+      packet.style.left = "10%";
+      await wait(speed / 2);
+      // then jump to the headphones, or explode halfway
+      packet.style.left = arrived ? "85%" : "45%";
+      if (!arrived) packet.innerText = "💥";
+
+      let why = tooFar ? "too far away" : "noise garbled it";
+      document.getElementById("result").innerText =
+        "'" + letter + "' on channel " + channel +
+        (arrived ? " ✅ made it" : " 💥 zapped: " + why);
+      await wait(speed);
+      tries--;
+    }
+
+    if (arrived) {
+      heard += letter;
+    } else {
+      heard += "_";
+      lost++;
+    }
+    document.getElementById("heard").innerText = heard;
+  }
+
+  document.getElementById("result").innerText =
+    "done! " + lost + " of " + message.length + " pieces lost for good.";
+  document.getElementById("go").disabled = false;
+  sending = false;
+}
+  </script>
+</body>
+</html>
