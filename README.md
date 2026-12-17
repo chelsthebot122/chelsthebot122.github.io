@@ -1,0 +1,1 @@
+This is my Hack Club project for "explorable!" My first project explores how Bluetooth works (because it's really interesting) through an interactive lab that presents a visual on how the packets and sound play a role in how we get our Bluetooth waves. It also has some fun facts because why not! 
